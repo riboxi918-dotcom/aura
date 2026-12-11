@@ -1,0 +1,10 @@
+node_modules
+dist
+server/data
+.env
+.env.*
+
+# Fichiers temporaires ou generes
+aura.zip
+shots/
+android/capacitor-cordova-android-plugins/build
