@@ -11,6 +11,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Recuperer le dernier APK construit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p public/download
+          run_id=$(gh run list --workflow android.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          echo "APK run: $run_id"
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" -n aura-apk -D /tmp/apkdl || true
+            found=$(find /tmp/apkdl -name '*.apk' | head -1)
+            if [ -n "$found" ]; then
+              cp "$found" public/download/aura.apk
+              echo "APK copie: $(stat -c%s public/download/aura.apk) octets"
+            fi
+          fi
+          if [ ! -f public/download/aura.apk ]; then
+            # Repli : garder l'APK deja en ligne pour ne pas casser le telechargement
+            curl -fsSL -o public/download/aura.apk https://aura-buzz.fly.dev/download/aura.apk || true
+          fi
+
+      - name: Recuperer l'icone en ligne si absente
+        run: |
+          if [ ! -s public/icon-black-hole.jpg ]; then
+            curl -fsSL -o public/icon-black-hole.jpg https://aura-buzz.fly.dev/icon-black-hole.jpg || true
+          fi
+
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
       - name: Déployer sur Fly.io
