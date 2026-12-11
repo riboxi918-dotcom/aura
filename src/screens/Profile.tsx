@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import type { Character } from '../data/characters'
-import type { Account } from '../lib/account'
+import type { BuzzCharacter } from '../data/buzz'
+import { getBuzz } from '../data/buzz'
+import { buzzMyThreads, type Account, type MyBuzzThread } from '../lib/account'
 import { messageCount, type ChatMap, type StoryMap } from '../lib/storage'
 import { ChatIcon, SparkIcon, TrashIcon, UserIcon } from '../components/Icons'
 
@@ -9,6 +12,7 @@ type Props = {
   progress: StoryMap
   account: Account | null
   onOpenChat: (id: string) => void
+  onOpenBuzz: (character: BuzzCharacter) => void
   onOpenAdminUsers?: () => void
   onLogin: () => void
   onEditPrefs: () => void
@@ -22,6 +26,7 @@ export default function Profile({
   progress,
   account,
   onOpenChat,
+  onOpenBuzz,
   onOpenAdminUsers,
   onLogin,
   onEditPrefs,
@@ -31,6 +36,36 @@ export default function Profile({
   const myCharacters = characters.filter((c) => c.custom)
   const conversations = Object.keys(chats).filter((id) => chats[id].length > 1).length
   const storyCount = Object.values(progress).filter((s) => s.parts.length > 0).length
+  const [buzzThreads, setBuzzThreads] = useState<MyBuzzThread[]>([])
+
+  useEffect(() => {
+    if (!account?.id) {
+      setBuzzThreads([])
+      return
+    }
+    let cancelled = false
+    void buzzMyThreads()
+      .then((data) => {
+        if (!cancelled) setBuzzThreads(data.threads.filter((t) => t.messages.length > 0))
+      })
+      .catch(() => {
+        if (!cancelled) setBuzzThreads([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [account?.id])
+
+  const buzzConversations = buzzThreads
+    .map((thread) => ({
+      thread,
+      character: getBuzz(thread.characterId) ?? {
+        id: thread.characterId,
+        name: thread.characterId,
+        image: '/characters/ken.jpg',
+      },
+    }))
+    .sort((a, b) => b.thread.lastTs - a.thread.lastTs)
 
   const list = Object.keys(chats)
     .map((id) => ({ character: characters.find((c) => c.id === id), list: chats[id] }))
@@ -107,11 +142,11 @@ export default function Profile({
 
       <div className="stats">
         <div className="stat">
-          <b>{conversations}</b>
+          <b>{conversations + buzzConversations.length}</b>
           <span>discussions</span>
         </div>
         <div className="stat">
-          <b>{messageCount(chats)}</b>
+          <b>{messageCount(chats) + buzzThreads.reduce((sum, t) => sum + t.messages.length, 0)}</b>
           <span>messages</span>
         </div>
         <div className="stat">
@@ -146,7 +181,7 @@ export default function Profile({
         <span>{list.length}</span>
       </div>
 
-      {list.length === 0 ? (
+      {list.length === 0 && buzzConversations.length === 0 ? (
         <div className="empty">
           Aucune discussion pour le moment.
           <br />
@@ -154,12 +189,29 @@ export default function Profile({
         </div>
       ) : (
         <div className="row-list">
+          {buzzConversations.map(({ thread, character }) => {
+            const last = thread.messages[thread.messages.length - 1]
+            return (
+              <button key={thread.characterId} className="row" onClick={() => onOpenBuzz(character)}>
+                <img src={character.image} alt="" />
+                <span className="info">
+                  <b className="name-line">
+                    {character.name}
+                    <span className="tag-buzz">Aura Buzz</span>
+                  </b>
+                  <span className="preview">{last?.text ?? ''}</span>
+                  {character.status ? <span>{character.status}</span> : null}
+                </span>
+                <ChatIcon />
+              </button>
+            )
+          })}
           {list.map(({ character, list: messages }) => (
             <button key={character!.id} className="row" onClick={() => onOpenChat(character!.id)}>
               <img src={character!.image} alt="" />
               <span className="info">
                 <b>{character!.name}</b>
-                <span>{messages.at(-1)?.content.replace(/\*/g, '').slice(0, 60)}</span>
+                <span className="preview">{messages.at(-1)?.content.replace(/\*/g, '')}</span>
               </span>
               <ChatIcon />
             </button>
