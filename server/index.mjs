@@ -28,6 +28,9 @@ async function sendFile(res, path) {
   const body = await readFile(path)
   res.statusCode = 200
   res.setHeader('Content-Type', MIME[extname(path)] || 'application/octet-stream')
+  // Aucun cache : quand le site est mis à jour, l'app installée
+  // recharge la nouvelle version dès sa prochaine ouverture,
+  // sans réinstaller l'APK.
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
   res.end(body)
 }
@@ -61,7 +64,9 @@ const server = createServer(async (req, res) => {
       await sendFile(res, file)
       return
     }
-  } catch {}
+  } catch {
+    /* fichier absent : on retombe sur l'application */
+  }
 
   try {
     await sendFile(res, join(root, 'index.html'))
