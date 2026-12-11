@@ -28,7 +28,7 @@ async function sendFile(res, path) {
   const body = await readFile(path)
   res.statusCode = 200
   res.setHeader('Content-Type', MIME[extname(path)] || 'application/octet-stream')
-  res.setHeader('Cache-Control', extname(path) === '.html' ? 'no-cache' : 'public, max-age=604800')
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
   res.end(body)
 }
 
@@ -61,9 +61,7 @@ const server = createServer(async (req, res) => {
       await sendFile(res, file)
       return
     }
-  } catch {
-    /* fichier absent : on retombe sur l'application */
-  }
+  } catch {}
 
   try {
     await sendFile(res, join(root, 'index.html'))
