@@ -40,16 +40,16 @@ const server = createServer(async (req, res) => {
     return
   }
 
-  if (url.pathname.startsWith('/api/')) {
-    const handled = await handleApi(req, res)
-    if (handled) return
-  }
-
   if (url.pathname === '/api/health') {
     res.statusCode = 200
     res.setHeader('Content-Type', 'application/json')
     res.end(JSON.stringify({ ok: true }))
     return
+  }
+
+  if (url.pathname.startsWith('/api/')) {
+    const handled = await handleApi(req, res)
+    if (handled) return
   }
 
   const safe = normalize(url.pathname).replace(/^(\.\.[/\\])+/, '')

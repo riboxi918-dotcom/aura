@@ -16,5 +16,6 @@ RUN npm run build && npm prune --omit=dev
 RUN mkdir -p /app/server/data
 
 ENV NODE_ENV=production
+ENV PORT=8080
 EXPOSE 8080
 CMD ["node", "server/index.mjs"]
