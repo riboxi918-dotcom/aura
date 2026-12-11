@@ -1,0 +1,237 @@
+/* Page de téléchargement /installation Aura */
+
+.dl-page {
+  position: relative;
+  max-width: 980px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background:
+    radial-gradient(60% 50% at 20% 0%, rgba(29, 78, 216, 0.22), transparent 65%),
+    radial-gradient(60% 50% at 85% 10%, rgba(220, 38, 38, 0.18), transparent 65%),
+    #050505;
+  color: #f5f5f5;
+  overflow-x: hidden;
+  padding: 18px 20px 40px;
+}
+
+.dl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.dl-top .brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.dl-top .brand .spark {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--grad);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35);
+}
+
+.dl-top .brand .no-ads {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #93c5fd;
+  background: rgba(29, 78, 216, 0.16);
+  border: 1px solid rgba(29, 78, 216, 0.35);
+  padding: 3px 7px;
+  border-radius: 7px;
+}
+
+.dl-mini {
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--grad);
+  box-shadow: 0 10px 24px -10px rgba(220, 38, 38, 0.7);
+}
+
+.dl-hero {
+  text-align: center;
+  padding: 50px 0 8px;
+}
+
+.dl-eyebrow {
+  display: inline-flex;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #bfdbfe;
+  background: rgba(29, 78, 216, 0.16);
+  border: 1px solid rgba(29, 78, 216, 0.35);
+}
+
+.dl-hero h1 {
+  margin: 18px auto 14px;
+  max-width: 720px;
+  font-size: clamp(32px, 6vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 850;
+}
+
+.dl-hero p {
+  margin: 0 auto 26px;
+  max-width: 580px;
+  color: #b3b3b3;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 30px;
+  border-radius: 16px;
+  background: var(--grad);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 18px 40px -12px rgba(220, 38, 38, 0.75);
+}
+
+.dl-btn:active {
+  transform: scale(0.98);
+}
+
+.dl-sub {
+  display: block;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: #737373;
+}
+
+.dl-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 34px -20px 0;
+  padding: 10px 20px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dl-row img {
+  width: 92px;
+  height: 132px;
+  object-fit: cover;
+  object-position: center 15%;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex: 0 0 auto;
+}
+
+.dl-perks,
+.dl-how {
+  margin-top: 52px;
+}
+
+.dl-perks h2,
+.dl-how h2 {
+  text-align: center;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  margin: 0 0 18px;
+}
+
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.dl-card {
+  padding: 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.dl-card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.dl-card p {
+  margin: 0;
+  color: #a3a3a3;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.dl-how {
+  text-align: center;
+}
+
+.dl-how ol {
+  list-style: none;
+  margin: 0 auto 22px;
+  padding: 0;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.dl-how li {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d4;
+  font-size: 14px;
+}
+
+.dl-how li b {
+  color: #bfdbfe;
+}
+
+.dl-foot {
+  margin-top: 44px;
+  text-align: center;
+  color: #737373;
+  font-size: 12px;
+}
+
+.dl-foot p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .dl-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dl-hero {
+    padding-top: 36px;
+  }
+
+  .dl-row img {
+    width: 76px;
+    height: 110px;
+  }
+}
