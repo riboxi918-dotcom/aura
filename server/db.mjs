@@ -10,9 +10,19 @@ const here = dirname(fileURLToPath(import.meta.url))
 const DATA_DIR = join(here, 'data')
 const FILE = join(DATA_DIR, 'store.json')
 const ADMIN_CODE = (process.env.ADMIN_CODE || '').trim()
+const FCM_PROJECT_ID = (process.env.FCM_PROJECT_ID || '').trim()
+const FCM_CLIENT_EMAIL = (process.env.FCM_CLIENT_EMAIL || '').trim()
+const FCM_PRIVATE_KEY = normalizeKey((process.env.FCM_PRIVATE_KEY || '').trim())
+const FCM_RSA_PUBLIC_KEY = normalizeKey((process.env.FCM_RSA_PUBLIC_KEY || '').trim())
+
+function normalizeKey(value) {
+  if (!value) return ''
+  // Dans les secrets, les sauts de ligne peuvent être écrits \n.
+  return value.includes('\\n') ? value.split('\\n').join('\n') : value
+}
 
 function empty() {
-  return { users: [], tokens: {}, threads: {}, aiChats: {}, metas: {} }
+  return { users: [], tokens: {}, threads: {}, aiChats: {}, metas: {}, pushTokens: {} }
 }
 
 function cleanChat(list) {
@@ -133,6 +143,137 @@ function userFromToken(req) {
   const userId = db.tokens[token]
   if (!userId) return null
   return db.users.find((u) => u.id === userId) || null
+}
+
+function threadSeenAt(thread) {
+  return Number.isFinite(Number(thread?.adminSeenAt)) ? Number(thread.adminSeenAt) : 0
+}
+
+// ---------- Notifications push (Firebase Cloud Messaging) ----------
+
+let fcmTokenCache = null
+let fcmTokenPromise = null
+
+function b64url(input) {
+  return Buffer.from(input).toString('base64url')
+}
+
+async function getFcmAccessToken() {
+  if (fcmTokenCache && fcmTokenCache.expiresAt > Date.now() + 60_000) return fcmTokenCache.token
+  if (fcmTokenPromise) return fcmTokenPromise
+  fcmTokenPromise = (async () => {
+    const header = { alg: 'RS256', typ: 'JWT' }
+    const now = Math.floor(Date.now() / 1000)
+    const claims = {
+      iss: FCM_CLIENT_EMAIL,
+      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      aud: 'https://oauth2.googleapis.com/token',
+      exp: now + 3600,
+      iat: now,
+    }
+    const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(claims))}`
+    const crypto = await import('node:crypto')
+    const sign = crypto.createSign('RSA-SHA256')
+    sign.update(signingInput)
+    sign.end()
+    const signature = sign.sign(FCM_PRIVATE_KEY).toString('base64url')
+    const jwt = `${signingInput}.${signature}`
+    const form = new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwt,
+    })
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || !data.access_token) throw new Error('FCM: jeton OAuth refusé')
+    fcmTokenCache = { token: data.access_token, expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000 }
+    return fcmTokenCache.token
+  })().finally(() => {
+    fcmTokenPromise = null
+  })
+  return fcmTokenPromise
+}
+
+async function verifyFcmPublicKey() {
+  if (!FCM_RSA_PUBLIC_KEY) return
+  try {
+    const crypto = await import('node:crypto')
+    const material = [
+      '-----BEGIN RSA PUBLIC KEY-----',
+      ...FCM_RSA_PUBLIC_KEY.replace(/-----BEGIN RSA PUBLIC KEY-----|-----END RSA PUBLIC KEY-----/g, '')
+        .split(/\s+/)
+        .filter(Boolean),
+      '-----END RSA PUBLIC KEY-----',
+    ].join('\n')
+    const message = Buffer.from('aura-fcm-key-check')
+    const sign = crypto.createSign('RSA-SHA256')
+    sign.update(message)
+    const signature = sign.end().sign(FCM_PRIVATE_KEY)
+    const verify = crypto.createVerify('RSA-SHA256')
+    verify.update(message)
+    const ok = verify.end().verify(material, signature)
+    if (!ok) console.log('FCM: la clé publique RSA ne correspond pas à la clé privée.')
+  } catch (err) {
+    console.log('FCM: vérification de la clé publique impossible:', err?.message || err)
+  }
+}
+
+async function sendFcmPush(token, title, body, characterId) {
+  const accessToken = await getFcmAccessToken()
+  const payload = {
+    message: {
+      token,
+      notification: { title, body },
+      data: { characterId: String(characterId || '') },
+      android: {
+        priority: 'HIGH',
+        notification: { channel_id: 'aura-messages', icon: 'ic_stat_notification', color: '#1d4ed8' },
+      },
+    },
+  }
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+  const text = await res.text().catch(() => '')
+  if (!res.ok) {
+    const deadTokens = new Set(['UNREGISTERED', 'INVALID_ARGUMENT'])
+    const dead = [...deadTokens].some((code) => text.includes(code))
+    console.log(`FCM envoi échoué (${res.status}):`, text.slice(0, 300))
+    if (dead) removePushToken(token)
+  }
+}
+
+function fcmConfigured() {
+  return Boolean(FCM_PROJECT_ID && FCM_CLIENT_EMAIL && FCM_PRIVATE_KEY)
+}
+
+function removePushToken(token) {
+  let changed = false
+  for (const [userId, list] of Object.entries(db.pushTokens)) {
+    const next = (list || []).filter((t) => t !== token)
+    if (next.length !== (list || []).length) changed = true
+    if (next.length === 0) delete db.pushTokens[userId]
+    else db.pushTokens[userId] = next
+  }
+  if (changed) persist()
+}
+
+function notifyUser(userId, title, body, characterId) {
+  if (!fcmConfigured()) return
+  const list = db.pushTokens[userId] || []
+  for (const token of list) {
+    void sendFcmPush(token, title, body, characterId).catch((err) => {
+      console.log('FCM:', err?.message || err)
+    })
+  }
 }
 
 function threadOf(userId, characterId) {
@@ -311,6 +452,33 @@ export async function handleApi(req, res) {
       return json(res, 200, { messages: thread.messages }), true
     }
 
+// ---------- Buzz : fils du compte connecté ----------
+    if (path === '/api/buzz/threads' && req.method === 'GET') {
+      const user = userFromToken(req)
+      if (!user) return json(res, 401, { error: 'Non connecté.' }), true
+      const threads = Object.entries(db.threads[user.id] || {}).map(([characterId, thread]) => ({
+        characterId,
+        messages: thread.messages,
+        lastTs: thread.messages.length ? thread.messages[thread.messages.length - 1].ts : 0,
+      }))
+      return json(res, 200, { threads }), true
+    }
+
+    // ---------- Push : appareil du compte connecté ----------
+    if (path === '/api/push/register' && req.method === 'POST') {
+      const user = userFromToken(req)
+      if (!user) return json(res, 401, { error: 'Non connecté.' }), true
+      const body = await readBody(req)
+      const token = String(body.token || '').trim()
+      if (!token || token.length > 500) return json(res, 400, { error: 'Jeton invalide.' }), true
+      // Un appareil ne peut pas être lié à deux comptes à la fois.
+      removePushToken(token)
+      if (!db.pushTokens[user.id]) db.pushTokens[user.id] = []
+      if (!db.pushTokens[user.id].includes(token)) db.pushTokens[user.id].push(token)
+      persist()
+      return json(res, 200, { ok: true }), true
+    }
+
     // ---------- Admin : comptes et discussions ----------
     if (path === '/api/admin/users' && req.method === 'GET') {
       const user = userFromToken(req)
@@ -377,7 +545,7 @@ export async function handleApi(req, res) {
             last: last.text.slice(0, 80),
             lastFrom: last.from,
             lastTs: last.ts,
-            unread: thread.messages.filter((m) => m.from === 'user' && m.ts > (thread.adminSeenAt || 0)).length,
+            unread: thread.messages.filter((m) => m.from === 'user' && m.ts > threadSeenAt(thread)).length,
           })
         }
       }
@@ -411,6 +579,7 @@ export async function handleApi(req, res) {
       if (!userId || !characterId || !text) return json(res, 400, { error: 'Message vide.' }), true
       if (!db.users.some((u) => u.id === userId)) return json(res, 404, { error: 'Utilisateur introuvable.' }), true
       const message = pushMessage(userId, characterId, 'admin', text)
+      notifyUser(userId, 'Nouveau message Aura Buzz', text, characterId)
       return json(res, 200, { message }), true
     }
 
