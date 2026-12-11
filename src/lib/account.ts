@@ -31,6 +31,7 @@ export type BuzzMessage = {
 export type AdminThread = {
   userId: string
   characterId: string
+  image?: string
   email: string
   prenom: string
   profile: Profile | null
@@ -146,15 +147,19 @@ export async function saveProfile(profile: Profile): Promise<Account> {
 
 export function isLoggedIn(): boolean { return Boolean(getToken()) }
 
-export function buzzThread(characterId: string): Promise<{ messages: BuzzMessage[] }> {
+export function buzzThread(characterId: string): Promise<{ messages: BuzzMessage[]; image?: string }> {
   return request(`/api/buzz/thread?characterId=${encodeURIComponent(characterId)}`)
 }
 
-export function buzzSend(characterId: string, text: string): Promise<{ message: BuzzMessage }> {
-  return request('/api/buzz/send', { method: 'POST', body: { characterId, text } })
+export function buzzSend(characterId: string, text: string, image?: string): Promise<{ message: BuzzMessage }> {
+  return request('/api/buzz/send', { method: 'POST', body: image ? { characterId, text, image } : { characterId, text } })
 }
 
-export type MyBuzzThread = { characterId: string; messages: BuzzMessage[]; lastTs: number }
+export function buzzSetImage(characterId: string, image: string): Promise<{ ok: boolean; image: string }> {
+  return request('/api/buzz/image', { method: 'POST', body: { characterId, image } })
+}
+
+export type MyBuzzThread = { characterId: string; messages: BuzzMessage[]; lastTs: number; image?: string }
 
 export function buzzMyThreads(): Promise<{ threads: MyBuzzThread[] }> { return request('/api/buzz/threads') }
 
@@ -172,7 +177,7 @@ export async function refreshPushToken(): Promise<void> {
 export function adminUsers(): Promise<{ users: AdminUser[] }> { return request('/api/admin/users') }
 export function adminChats(userId: string): Promise<{ chats: AdminAiChat[] }> { return request(`/api/admin/chats?userId=${encodeURIComponent(userId)}`) }
 export function adminThreads(): Promise<{ threads: AdminThread[] }> { return request('/api/admin/threads') }
-export function adminThread(userId: string, characterId: string): Promise<{ messages: BuzzMessage[]; user: { email: string; prenom: string; profile: Profile | null } }> {
+export function adminThread(userId: string, characterId: string): Promise<{ messages: BuzzMessage[]; image?: string; user: { email: string; prenom: string; profile: Profile | null } }> {
   return request(`/api/admin/thread?userId=${encodeURIComponent(userId)}&characterId=${encodeURIComponent(characterId)}`)
 }
 export function adminSend(userId: string, characterId: string, text: string): Promise<{ message: BuzzMessage }> {
