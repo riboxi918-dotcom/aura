@@ -1,0 +1,49 @@
+name: Sync patch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Appliquer les correctifs photo galerie
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('src/screens/AdminUsers.tsx')
+          t = p.read_text()
+          t = t.replace('image: character.image,', "image: data.image && data.image.startsWith('data:image/') ? data.image : character.image,", 1)
+          old = "const character = getBuzz(t.characterId) ?? { id: t.characterId, name: t.characterId, image: '/characters/ken.jpg' }"
+          new = "const base = getBuzz(t.characterId) ?? { id: t.characterId, name: t.characterId, image: '/characters/ken.jpg' }\n                const character = t.image && t.image.startsWith('data:image/') ? { ...base, image: t.image } : base"
+          assert old in t
+          t = t.replace(old, new, 1)
+          p.write_text(t)
+          q = pathlib.Path('server/db.mjs')
+          s = q.read_text()
+          anchor = 'function threadOf(userId, characterId) {'
+          fn = "function cleanBuzzImage(value) {\n  const image = String(value || '')\n  if (!image.startsWith('data:image/') || image.length > 220_000) return ''\n  if (!image.startsWith('data:image/jpeg') && !image.startsWith('data:image/png') && !image.startsWith('data:image/webp')) return ''\n  return image\n}\n\n"
+          assert anchor in s and 'cleanBuzzImage' not in s
+          s = s.replace(anchor, fn + anchor, 1)
+          s = s.replace("return json(res, 200, { messages: thread.messages }), true", "return json(res, 200, { messages: thread.messages, image: thread.image || '' }), true", 1)
+          q.write_text(s)
+          PY
+      - name: Corriger App.tsx (area.id)
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('src/App.tsx')
+          t = p.read_text()
+          if 'area.id' in t:
+              t = t.replace('area.id', 'character.id')
+              p.write_text(t)
+          PY
+      - name: Commit
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add src/screens/AdminUsers.tsx server/db.mjs src/App.tsx
+          if git diff --cached --quiet; then echo "rien a committer"; exit 0; fi
+          git commit -m "Sync local via workflow: photo galerie AdminUsers + db"
+          git push
