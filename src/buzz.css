@@ -1,0 +1,25 @@
+/* Tag Aura Buzz et aperçus qui s'affichent en entier. */
+.row .info span.preview {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  display: block;
+}
+
+.row .info b.name-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.tag-buzz {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--grad);
+}
