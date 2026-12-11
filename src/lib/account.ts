@@ -82,128 +82,69 @@ export function clearSyncedChats(characterId?: string): Promise<{ ok: boolean }>
 }
 
 function getToken(): string {
-  try {
-    return localStorage.getItem(TOKEN_KEY) || ''
-  } catch {
-    return ''
-  }
+  try { return localStorage.getItem(TOKEN_KEY) || '' } catch { return '' }
 }
 
 function setToken(token: string) {
-  try {
-    localStorage.setItem(TOKEN_KEY, token)
-  } catch {
-    /* ignore */
-  }
+  try { localStorage.setItem(TOKEN_KEY, token) } catch {}
 }
 
 export function clearAccount() {
-  try {
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(ACCOUNT_KEY)
-  } catch {
-    /* ignore */
-  }
+  try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ACCOUNT_KEY) } catch {}
 }
 
 export function cachedAccount(): Account | null {
   try {
     const raw = localStorage.getItem(ACCOUNT_KEY)
     return raw ? (JSON.parse(raw) as Account) : null
-  } catch {
-    return null
-  }
+  } catch { return null }
 }
 
 function remember(account: Account) {
-  try {
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account))
-  } catch {
-    /* ignore */
-  }
+  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)) } catch {}
 }
 
 async function request<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: options.method || 'GET',
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  })
-
+  const res = await fetch(`${API_BASE}${path}`, { method: options.method || 'GET', headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) })
   const text = await res.text()
   let data: unknown = null
-  try {
-    data = text ? JSON.parse(text) : null
-  } catch {
-    data = null
-  }
-
+  try { data = text ? JSON.parse(text) : null } catch { data = null }
   if (!res.ok) {
-    const message =
-      (data as { error?: string } | null)?.error || `Le serveur a répondu ${res.status}.`
+    const message = (data as { error?: string } | null)?.error || `Le serveur a répondu ${res.status}.`
     throw new Error(message)
   }
   return data as T
 }
 
 export async function register(email: string, password: string, adminCode?: string): Promise<Account> {
-  const data = await request<{ token: string; user: Account }>('/api/auth/register', {
-    method: 'POST',
-    body: { email, password, adminCode },
-  })
-  setToken(data.token)
-  remember(data.user)
-  return data.user
+  const data = await request<{ token: string; user: Account }>('/api/auth/register', { method: 'POST', body: { email, password, adminCode } })
+  setToken(data.token); remember(data.user); void refreshPushToken(); return data.user
 }
 
 export async function login(email: string, password: string): Promise<Account> {
-  const data = await request<{ token: string; user: Account }>('/api/auth/login', {
-    method: 'POST',
-    body: { email, password },
-  })
-  setToken(data.token)
-  remember(data.user)
-  return data.user
+  const data = await request<{ token: string; user: Account }>('/api/auth/login', { method: 'POST', body: { email, password } })
+  setToken(data.token); remember(data.user); void refreshPushToken(); return data.user
 }
 
 export async function me(): Promise<Account | null> {
   if (!getToken()) return null
-  try {
-    const data = await request<{ user: Account }>('/api/auth/me')
-    remember(data.user)
-    return data.user
-  } catch {
-    return null
-  }
+  try { const data = await request<{ user: Account }>('/api/auth/me'); remember(data.user); return data.user } catch { return null }
 }
 
 export async function logout() {
-  try {
-    await request('/api/auth/logout', { method: 'POST' })
-  } catch {
-    /* ignore */
-  }
+  try { await request('/api/auth/logout', { method: 'POST' }) } catch {}
   clearAccount()
 }
 
 export async function saveProfile(profile: Profile): Promise<Account> {
-  const data = await request<{ user: Account }>('/api/auth/profile', {
-    method: 'PUT',
-    body: profile,
-  })
-  remember(data.user)
-  return data.user
+  const data = await request<{ user: Account }>('/api/auth/profile', { method: 'PUT', body: profile })
+  remember(data.user); return data.user
 }
 
-export function isLoggedIn(): boolean {
-  return Boolean(getToken())
-}
-
-/* ---------- Aura Buzz ---------- */
+export function isLoggedIn(): boolean { return Boolean(getToken()) }
 
 export function buzzThread(characterId: string): Promise<{ messages: BuzzMessage[] }> {
   return request(`/api/buzz/thread?characterId=${encodeURIComponent(characterId)}`)
@@ -213,29 +154,27 @@ export function buzzSend(characterId: string, text: string): Promise<{ message: 
   return request('/api/buzz/send', { method: 'POST', body: { characterId, text } })
 }
 
-/* ---------- Admin ---------- */
+export type MyBuzzThread = { characterId: string; messages: BuzzMessage[]; lastTs: number }
 
-export function adminUsers(): Promise<{ users: AdminUser[] }> {
-  return request('/api/admin/users')
+export function buzzMyThreads(): Promise<{ threads: MyBuzzThread[] }> { return request('/api/buzz/threads') }
+
+export function registerPushToken(token: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>('/api/push/register', { method: 'POST', body: { token } }).catch(() => ({ ok: false }))
 }
 
-export function adminChats(userId: string): Promise<{ chats: AdminAiChat[] }> {
-  return request(`/api/admin/chats?userId=${encodeURIComponent(userId)}`)
+export async function refreshPushToken(): Promise<void> {
+  try {
+    const token = localStorage.getItem('aura.pushToken.v1')
+    if (token && getToken()) void registerPushToken(token)
+  } catch {}
 }
 
-export function adminThreads(): Promise<{ threads: AdminThread[] }> {
-  return request('/api/admin/threads')
+export function adminUsers(): Promise<{ users: AdminUser[] }> { return request('/api/admin/users') }
+export function adminChats(userId: string): Promise<{ chats: AdminAiChat[] }> { return request(`/api/admin/chats?userId=${encodeURIComponent(userId)}`) }
+export function adminThreads(): Promise<{ threads: AdminThread[] }> { return request('/api/admin/threads') }
+export function adminThread(userId: string, characterId: string): Promise<{ messages: BuzzMessage[]; user: { email: string; prenom: string; profile: Profile | null } }> {
+  return request(`/api/admin/thread?userId=${encodeURIComponent(userId)}&characterId=${encodeURIComponent(characterId)}`)
 }
-
-export function adminThread(
-  userId: string,
-  characterId: string,
-): Promise<{ messages: BuzzMessage[]; user: { email: string; prenom: string; profile: Profile | null } }> {
-  return request(
-    `/api/admin/thread?userId=${encodeURIComponent(userId)}&characterId=${encodeURIComponent(characterId)}`,
-  )
-}
-
 export function adminSend(userId: string, characterId: string, text: string): Promise<{ message: BuzzMessage }> {
   return request('/api/admin/send', { method: 'POST', body: { userId, characterId, text } })
 }
