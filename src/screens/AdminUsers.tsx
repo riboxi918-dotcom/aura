@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { adminChats, adminUsers, type AdminAiChat, type AdminUser } from '../lib/account'
+import { adminChats, adminThread, adminThreads, adminUsers, type AdminAiChat, type AdminThread, type AdminUser, type BuzzMessage } from '../lib/account'
+import { getBuzz } from '../data/buzz'
 import { ArrowLeftIcon, ChatIcon, UserIcon } from '../components/Icons'
 
 type Props = {
@@ -21,6 +22,14 @@ function plain(text: string): string {
   return text.replace(/\*/g, '').trim()
 }
 
+type OpenBuzz = {
+  characterId: string
+  name: string
+  image: string
+  status?: string
+  messages: BuzzMessage[]
+}
+
 export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
   const [users, setUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
@@ -30,6 +39,9 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
   const [chats, setChats] = useState<AdminAiChat[]>([])
   const [loadingChats, setLoadingChats] = useState(false)
   const [openChat, setOpenChat] = useState<AdminAiChat | null>(null)
+  const [openBuzz, setOpenBuzz] = useState<OpenBuzz | null>(null)
+  const [loadingBuzz, setLoadingBuzz] = useState(false)
+  const [buzzThreads, setBuzzThreads] = useState<AdminThread[]>([])
 
   const scroller = useRef<HTMLDivElement>(null)
 
@@ -54,11 +66,16 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
   async function openUser(user: AdminUser) {
     setSelected(user)
     setOpenChat(null)
+    setOpenBuzz(null)
     setChats([])
     setLoadingChats(true)
     try {
-      const data = await adminChats(user.id)
-      setChats(data.chats)
+      const [chatData, threadData] = await Promise.all([
+        adminChats(user.id),
+        adminThreads().catch(() => ({ threads: [] as AdminThread[] })),
+      ])
+      setChats(chatData.chats)
+      setBuzzThreads(threadData.threads.filter((t) => t.userId === user.id))
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -66,12 +83,40 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
     }
   }
 
+  async function openBuzzThread(characterId: string) {
+    if (!selected) return
+    setLoadingBuzz(true)
+    try {
+      const character = getBuzz(characterId) ?? {
+        id: characterId,
+        name: characterId,
+        image: '/characters/ken.jpg',
+      }
+      const data = await adminThread(selected.id, characterId)
+      setOpenBuzz({
+        characterId,
+        name: character.name,
+        image: character.image,
+        status: character.status,
+        messages: data.messages,
+      })
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setLoadingBuzz(false)
+    }
+  }
+
   useEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [openChat])
+  }, [openChat, openBuzz])
 
   function back() {
+    if (openBuzz) {
+      setOpenBuzz(null)
+      return
+    }
     if (openChat) {
       setOpenChat(null)
       return
@@ -83,6 +128,48 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
       return
     }
     onBack()
+  }
+
+  if (openBuzz) {
+    return (
+      <div className="chat">
+        <div className="chat-head">
+          <button className="icon-btn" onClick={() => setOpenBuzz(null)} aria-label="Retour">
+            <ArrowLeftIcon />
+          </button>
+          <img className="avatar" src={openBuzz.image} alt="" />
+          <div className="who">
+            <b className="name-line">
+              {openBuzz.name}
+              <span className="tag-buzz">Aura Buzz</span>
+            </b>
+            <span>
+              avec {selected?.profile?.prenom || selected?.email || 'ce membre'}
+              {openBuzz.status ? ` · ${openBuzz.status}` : ''}
+              {openBuzz.messages.length > 0 ? ` · ${openBuzz.messages.length} messages` : ''}
+            </span>
+          </div>
+        </div>
+
+        <div className="msgs" ref={scroller}>
+          {loadingBuzz ? (
+            <div className="empty">Chargement…</div>
+          ) : openBuzz.messages.length === 0 ? (
+            <div className="empty">Aucun message.</div>
+          ) : (
+            openBuzz.messages.map((m) => (
+              <div key={m.id}>
+                <div className={`msg ${m.from === 'admin' ? 'user' : 'assistant'}`}>
+                  {m.from === 'user' && <img className="mini" src={openBuzz.image} alt="" />}
+                  <div className="bubble">{plain(m.text)}</div>
+                </div>
+                <div className="msg-time">{formatTime(m.ts)}</div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    )
   }
 
   if (openChat) {
@@ -111,14 +198,14 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
             <div className="empty">Aucun message.</div>
           ) : (
             openChat.messages.map((m, index) => (
-              <div key={index} className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
-                {m.role === 'assistant' && openChat.meta.image && (
-                  <img className="mini" src={openChat.meta.image} alt="" />
-                )}
-                <div className="bubble">{plain(m.content)}</div>
-                <div className="msg-time" style={{ alignSelf: 'flex-end' }}>
-                  {formatTime(m.ts)}
+              <div key={index}>
+                <div className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
+                  {m.role === 'assistant' && openChat.meta.image && (
+                    <img className="mini" src={openChat.meta.image} alt="" />
+                  )}
+                  <div className="bubble">{plain(m.content)}</div>
                 </div>
+                <div className="msg-time">{formatTime(m.ts)}</div>
               </div>
             ))
           )}
@@ -128,6 +215,8 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
   }
 
   if (selected) {
+    const totalBuzzMessages = selected.buzzMessages
+    const hasBuzz = totalBuzzMessages > 0 || selected.buzzConversations > 0
     return (
       <div className="page">
         <div className="topbar">
@@ -169,7 +258,7 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
               ? ` · ${selected.buzzConversations} Aura Buzz · ${selected.buzzMessages} messages`
               : ''}
           </div>
-          {onOpenBuzz && (
+          {!hasBuzz && onOpenBuzz && (
             <div className="account-actions">
               <button className="btn sm ghost" onClick={() => onOpenBuzz(selected)}>
                 Voir ses Aura Buzz
@@ -179,6 +268,34 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
         </div>
 
         {error && <div className="demo-note" role="alert">{error}</div>}
+
+        {hasBuzz && (
+          <>
+            <div className="section-head" style={{ paddingTop: 14 }}>
+              <h3>Ses Aura Buzz</h3>
+              <span>{selected.buzzConversations}</span>
+            </div>
+            <div className="row-list">
+              {buzzThreads.map((t) => {
+                const character = getBuzz(t.characterId) ?? { id: t.characterId, name: t.characterId, image: '/characters/ken.jpg' }
+                return (
+                  <button key={t.characterId} className="row" onClick={() => void openBuzzThread(t.characterId)} disabled={loadingBuzz}>
+                    <img src={character.image} alt="" />
+                    <span className="info">
+                      <b className="name-line">
+                        {character.name}
+                        <span className="tag-buzz">Aura Buzz</span>
+                      </b>
+                      <span className="preview">{t.last}</span>
+                      <span>{character.status ? `${character.status} · ` : ''}{formatDate(t.lastTs)}</span>
+                    </span>
+                    <ChatIcon />
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        )}
 
         <div className="section-head" style={{ paddingTop: 14 }}>
           <h3>Ses personnages IA</h3>
@@ -210,8 +327,8 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
                   )}
                   <span className="info">
                     <b>{chat.meta.name}</b>
-                    <span>
-                      {last ? `${last.role === 'user' ? 'Lui : ' : ''}${plain(last.content).slice(0, 70)}` : ''}
+                    <span className="preview">
+                      {last ? `${last.role === 'user' ? 'Lui : ' : ''}${plain(last.content)}` : ''}
                     </span>
                     <span>
                       {chat.messages.length} messages · {formatDate(chat.lastTs)}
