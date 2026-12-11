@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { defaultBuzzCharacter, buzzCharacterFromName, BUZZ_STATUSES, type BuzzCharacter, type BuzzStatus } from '../data/buzz'
 import type { Account } from '../lib/account'
+import { buzzSetImage, buzzMyThreads } from '../lib/account'
 import { SparkIcon } from '../components/Icons'
 
 type Props = {
@@ -12,13 +13,68 @@ type Props = {
 export default function Buzz({ account, onOpen, onNeedAccount }: Props) {
   const [name, setName] = useState('')
   const [status, setStatus] = useState<BuzzStatus>('ami')
+  const [photo, setPhoto] = useState('')
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [existingImages, setExistingImages] = useState<Record<string, string>>({})
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!account) return
+    let cancelled = false
+    void buzzMyThreads()
+      .then((data) => {
+        if (cancelled) return
+        const map: Record<string, string> = {}
+        for (const t of data.threads) if (t.image && t.image.startsWith('data:image/')) map[t.characterId] = t.image
+        setExistingImages(map)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [account])
+
+  function pickPhoto(file: File | undefined) {
+    if (!file) return
+    setPhotoError(null)
+    if (!file.type.startsWith('image/')) { setPhotoError('Choisis une image.'); return }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const url = String(reader.result || '')
+      if (!url.startsWith('data:image/')) return
+      const img = new Image()
+      img.onload = () => {
+        const max = 512
+        const scale = Math.min(1, max / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(img.width * scale))
+        canvas.height = Math.max(1, Math.round(img.height * scale))
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        const small = canvas.toDataURL('image/jpeg', 0.82)
+        if (small.length > 180_000) { setPhotoError('Image trop lourde. Choisis une image plus petite.'); return }
+        setPhoto(small)
+      }
+      img.onerror = () => setPhotoError('Image illisible. Choisis une autre image.')
+      img.src = url
+    }
+    reader.readAsDataURL(file)
+  }
 
   function start() {
     if (!account) {
       onNeedAccount()
       return
     }
-    onOpen(buzzCharacterFromName(name, status))
+    const character = buzzCharacterFromName(name, status)
+    if (photo) character.image = photo
+    if (photo) character.customImage = true
+    onOpen(character)
+    if (photo) {
+      void buzzSetImage(character.id, photo).catch(() => {})
+    } else if (existingImages[character.id]) {
+      character.image = existingImages[character.id]
+      character.customImage = true
+    }
   }
 
   return (
@@ -67,6 +123,24 @@ export default function Buzz({ account, onOpen, onNeedAccount }: Props) {
             placeholder="Ex. Mia, ou un autre nom…"
             maxLength={30}
           />
+        </div>
+
+        <div className="field-block">
+          <span>Photo du personnage <em>(optionnel)</em></span>
+          <div className="buzz-photo-row">
+            {photo ? (
+              <img className="buzz-photo-preview" src={photo} alt="" />
+            ) : (
+              <span className="buzz-photo-empty">{name.trim().slice(0, 1).toUpperCase() || '?'}</span>
+            )}
+            <div className="buzz-photo-actions">
+              <button className="btn sm ghost" type="button" onClick={() => fileRef.current?.click()}>Choisir dans la galerie</button>
+              {photo && <button className="btn sm danger" type="button" onClick={() => setPhoto('')}>Retirer</button>}
+              <small>{photo ? 'La photo sera la photo du personnage.' : 'Sans photo, on garde l’image habituelle.'}</small>
+            </div>
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pickPhoto(e.target.files?.[0]); e.currentTarget.value = '' }} />
+          {photoError && <small role="alert">{photoError}</small>}
         </div>
 
         <div className="field-block">
