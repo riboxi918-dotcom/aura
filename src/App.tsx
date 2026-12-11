@@ -11,6 +11,7 @@ import BuzzChat from './screens/BuzzChat'
 import Admin from './screens/Admin'
 import AdminUsers from './screens/AdminUsers'
 import Auth from './screens/Auth'
+import Download from './screens/Download'
 import { characters } from './data/characters'
 import type { BuzzCharacter } from './data/buzz'
 import { getStory } from './data/stories'
@@ -45,6 +46,7 @@ type Route =
   | { name: 'story'; id: string }
 
 export default function App() {
+  const isDownloadPage = window.location.pathname === '/telecharger' || window.location.pathname === '/download'
   const [route, setRoute] = useState<Route>({ name: 'discover' })
   const [custom, setCustom] = useState(() => loadCustom())
   const [chats, setChats] = useState<ChatMap>(() => loadChats())
@@ -253,7 +255,7 @@ export default function App() {
           setMessages={(updater) =>
             setChats((prev) => ({ ...prev, [character.id]: updater(prev[character.id] ?? []) }))
           }
-          onBack={() => setRoute({ name: 'character', id: character.id })}
+          onBack={() => setRoute({ name: 'character', id: area.id })}
         />
       )
     }
@@ -280,21 +282,27 @@ export default function App() {
 
   return (
     <>
-      <div className={isTab ? 'shell' : 'shell no-nav'}>{screen}</div>
+      {isDownloadPage ? (
+        <Download />
+      ) : (
+        <>
+          <div className={isTab ? 'shell' : 'shell no-nav'}>{screen}</div>
 
-      {isTab && (
-        <nav className="nav" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
-          {tabs.map((tab) => (
-            <button
-              key={tab.name}
-              className={route.name === tab.name ? 'active' : ''}
-              onClick={() => setRoute({ name: tab.name } as Route)}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
-        </nav>
+          {isTab && (
+            <nav className="nav" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+              {tabs.map((tab) => (
+                <button
+                  key={tab.name}
+                  className={route.name === tab.name ? 'active' : ''}
+                  onClick={() => setRoute({ name: tab.name } as Route)}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          )}
+        </>
       )}
     </>
   )
