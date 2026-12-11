@@ -2,7 +2,7 @@
   "project_info": {
     "project_number": "1860238035",
     "project_id": "aura-97ef7",
-    "storage_bucket": "aura-97ef7.firebasestorrage.app"
+    "storage_bucket": "aura-97ef7.firebasestorage.app"
   },
   "client": [
     {
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAd5XR4GXseH-uHDiIbA1Q1AwRMeeOvj_8"
+          "current_key": "AIzaSyAd5XR4GXseH-_KHdIbA1QJAwRMeeOvj_8"
         }
       ],
       "services": {
