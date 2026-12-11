@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1860238035",
+    "project_id": "aura-97ef7",
+    "storage_bucket": "aura-97ef7.firebasestorrage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1860238035:android:a6a086016e1114b5517226",
+        "android_client_info": {
+          "package_name": "com.aura.chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAd5XR4GXseH-uHDiIbA1Q1AwRMeeOvj_8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
