@@ -1,4 +1,13 @@
 /* Tag Aura Buzz et aperçus qui s'affichent en entier. */
+.row .info span {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
 .row .info span.preview {
   white-space: normal;
   overflow: visible;
