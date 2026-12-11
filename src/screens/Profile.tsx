@@ -57,14 +57,17 @@ export default function Profile({
   }, [account?.id])
 
   const buzzConversations = buzzThreads
-    .map((thread) => ({
-      thread,
-      character: getBuzz(thread.characterId) ?? {
+    .map((thread) => {
+      const base = getBuzz(thread.characterId) ?? {
         id: thread.characterId,
         name: thread.characterId,
         image: '/characters/ken.jpg',
-      },
-    }))
+      }
+      const character = thread.image && thread.image.startsWith('data:image/')
+        ? { ...base, image: thread.image, customImage: true }
+        : base
+      return { thread, character }
+    })
     .sort((a, b) => b.thread.lastTs - a.thread.lastTs)
 
   const list = Object.keys(chats)
