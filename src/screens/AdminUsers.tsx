@@ -96,7 +96,7 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
       setOpenBuzz({
         characterId,
         name: character.name,
-        image: character.image,
+        image: data.image && data.image.startsWith('data:image/') ? data.image : character.image,
         status: character.status,
         messages: data.messages,
       })
@@ -277,7 +277,8 @@ export default function AdminUsers({ onBack, onOpenBuzz }: Props) {
             </div>
             <div className="row-list">
               {buzzThreads.map((t) => {
-                const character = getBuzz(t.characterId) ?? { id: t.characterId, name: t.characterId, image: '/characters/ken.jpg' }
+                const base = getBuzz(t.characterId) ?? { id: t.characterId, name: t.characterId, image: '/characters/ken.jpg' }
+                const character = t.image && t.image.startsWith('data:image/') ? { ...base, image: t.image } : base
                 return (
                   <button key={t.characterId} className="row" onClick={() => void openBuzzThread(t.characterId)} disabled={loadingBuzz}>
                     <img src={character.image} alt="" />

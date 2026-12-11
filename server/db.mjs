@@ -276,6 +276,13 @@ function notifyUser(userId, title, body, characterId) {
   }
 }
 
+function cleanBuzzImage(value) {
+  const image = String(value || '')
+  if (!image.startsWith('data:image/') || image.length > 220_000) return ''
+  if (!image.startsWith('data:image/jpeg') && !image.startsWith('data:image/png') && !image.startsWith('data:image/webp')) return ''
+  return image
+}
+
 function threadOf(userId, characterId) {
   const all = db.threads[userId] || (db.threads[userId] = {})
   if (!all[characterId]) {
@@ -440,6 +447,9 @@ export async function handleApi(req, res) {
       const text = String(body.text || '').trim().slice(0, 2000)
       const characterId = String(body.characterId || '').slice(0, 40)
       if (!text || !characterId) return json(res, 400, { error: 'Message vide.' }), true
+      const thread = threadOf(user.id, characterId)
+      const image = cleanBuzzImage(body.image)
+      if (image) thread.image = image
       const message = pushMessage(user.id, characterId, 'user', text)
       return json(res, 200, { message }), true
     }
@@ -449,7 +459,20 @@ export async function handleApi(req, res) {
       if (!user) return json(res, 401, { error: 'Non connecté.' }), true
       const characterId = (url.searchParams.get('characterId') || '').slice(0, 40)
       const thread = threadOf(user.id, characterId)
-      return json(res, 200, { messages: thread.messages }), true
+      return json(res, 200, { messages: thread.messages, image: thread.image || '' }), true
+    }
+
+    if (path === '/api/buzz/image' && req.method === 'POST') {
+      const user = userFromToken(req)
+      if (!user) return json(res, 401, { error: 'Non connecte.' }), true
+      const body = await readBody(req)
+      const characterId = String(body.characterId || '').slice(0, 40)
+      const image = cleanBuzzImage(body.image)
+      if (!characterId || !image) return json(res, 400, { error: 'Image invalide.' }), true
+      const thread = threadOf(user.id, characterId)
+      thread.image = image
+      persist()
+      return json(res, 200, { ok: true, image }), true
     }
 
 // ---------- Buzz : fils du compte connecté ----------
@@ -459,6 +482,7 @@ export async function handleApi(req, res) {
       const threads = Object.entries(db.threads[user.id] || {}).map(([characterId, thread]) => ({
         characterId,
         messages: thread.messages,
+        image: thread.image || '',
         lastTs: thread.messages.length ? thread.messages[thread.messages.length - 1].ts : 0,
       }))
       return json(res, 200, { threads }), true
@@ -539,6 +563,7 @@ export async function handleApi(req, res) {
           rows.push({
             userId,
             characterId,
+            image: thread.image || '',
             email: owner.email,
             prenom: owner.prenom || '',
             profile: owner.profile || null,
@@ -565,6 +590,7 @@ export async function handleApi(req, res) {
       persist()
       return json(res, 200, {
         messages: thread.messages,
+        image: thread.image || '',
         user: { email: owner.email, prenom: owner.prenom || '', profile: owner.profile || null },
       }), true
     }

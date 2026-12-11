@@ -255,7 +255,7 @@ export default function App() {
           setMessages={(updater) =>
             setChats((prev) => ({ ...prev, [character.id]: updater(prev[character.id] ?? []) }))
           }
-          onBack={() => setRoute({ name: 'character', id: area.id })}
+          onBack={() => setRoute({ name: 'character', id: character.id })}
         />
       )
     }
