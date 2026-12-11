@@ -13,6 +13,7 @@ export type BuzzCharacter = {
   name: string
   image: string
   status?: BuzzStatus
+  customImage?: boolean
 }
 
 /** Personnage de base proposé quand le joueur ne choisit pas de nom. */
