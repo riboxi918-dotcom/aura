@@ -5,7 +5,7 @@ export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: stri
 /**
  * Adresse du serveur qui garde la clé IA.
  * Vide = même origine (utile en dev et en web).
- * Dans l'APK, mets VITE_API_BASE au moment du build.
+ * Dans l'APK, VITE_API_BASE pointe vers le serveur en ligne.
  */
 const API_BASE = (import.meta.env.VITE_API_BASE ?? '').trim().replace(/\/+$/, '')
 
@@ -58,7 +58,7 @@ function profileLine(profile?: Profile | null): string | null {
   if (call) bits.push(`La personne s'appelle ${call} : appelle-la comme ça.`)
   if (profile.genre) bits.push(`Genre : ${profile.genre}.`)
   if (profile.age) bits.push(`Âge : ${profile.age} ans.`)
-  if (profile.interests?.length) bits.push(`Elle aime : ${profile.interests.join(', ')}.`)
+  if (profile.interests?.length) bits.push(`Elle aime : ${profile.interests.join(', ')}.`) 
   if (profile.notes) bits.push(`À savoir : ${profile.notes}`)
   return bits.length ? bits.join(' ') : null
 }
