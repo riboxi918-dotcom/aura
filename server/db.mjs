@@ -464,7 +464,7 @@ export async function handleApi(req, res) {
 
     if (path === '/api/buzz/image' && req.method === 'POST') {
       const user = userFromToken(req)
-      if (!user) return json(res, 401, { error: 'Non connecte.' }), true
+      if (!user) return json(res, 401, { error: 'Non connecté.' }), true
       const body = await readBody(req)
       const characterId = String(body.characterId || '').slice(0, 40)
       const image = cleanBuzzImage(body.image)
